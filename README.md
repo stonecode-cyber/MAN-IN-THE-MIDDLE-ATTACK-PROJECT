@@ -1,60 +1,100 @@
-# MAN-IN-THE-MIDDLE-ATTACK-PROJECT
-MAN-IN-THE-MIDDLE-ANALYSIS-PROJECT
+# Man-in-the-Middle (MITM) Attack Investigation
 
-THIS IS MY MAN-IN-THE-MIDDLE ATTACK ANALYSIS HANDS ON PRACTICAL PROJECT WITH TRYHACKME
+## Table of Contents
 
-Man-in-the-Middle (MITM) Forensics & Protocol Dissection Lab: ARP Spoofing, DNS Poisoning & SSL Stripping Analysis. A hands-on network forensic project focusing on detecting active interception vectors, identifying forged ARP/DNS responses, and capturing plaintext credentials from downgraded HTTP streams using Wireshark.
+1. [Project Overview](#1-project-overview)
+2. [MITM Attack Concepts & Indicators](#2-mitm-attack-concepts--indicators)
+3. [ARP Spoofing & Cache Poisoning Investigation](#3-arp-spoofing--cache-poisoning-investigation)
+4. [DNS Spoofing & Traffic Redirection](#4-dns-spoofing--traffic-redirection)
+5. [SSL Stripping & Credential Exposure](#5-ssl-stripping--credential-exposure)
+6. [Tools & Technologies Used](#6-tools--technologies-used)
+7. [Conclusion](#7-conclusion)
 
-Table of Contents
+## 1. Project Overview
 
-Project Overview
-MITM Attack Concepts & Indicators
-Tools & Technologies Used
-Key Investigation Areas
-Conclusion
+This project documents a hands-on **Man-in-the-Middle (MITM) attack investigation** conducted through TryHackMe, using Wireshark to analyse network packet captures (PCAPs).
 
-📌 Project Overview
+A Man-in-the-Middle attack occurs when an attacker intercepts communications between two parties, potentially monitoring or manipulating the exchanged data without their knowledge.
 
-A Man-in-the-Middle (MITM) attack occurs when an adversary secretly intercepts and potentially alters communications between two trusting parties without their knowledge. Attackers leverage MITM vectors for eavesdropping, credential theft, and session hijacking. This project investigates real-world PCAP data to isolate three core MITM attack stages: ARP Cache Poisoning, DNS Spoofing, and SSL Stripping.
+The investigation focused on identifying three MITM attack techniques:
 
-⚙️ MITM Attack Concepts & Indicators
+- ARP Spoofing and Cache Poisoning
+- DNS Spoofing and Traffic Redirection
+- SSL Stripping and Credential Exposure
 
-Primary Attack Factors:
-Interception: Routing victim traffic through an attacker-controlled host via layer-2 or layer-3 spoofing.
+The objective was to examine network traffic, identify suspicious communication patterns, analyse attack indicators and understand how intercepted traffic can expose sensitive information.
 
-Manipulation/Decryption: Modifying network payloads or downgrading encrypted connections to plaintext.
+## 2. MITM Attack Concepts & Indicators
 
-Attack Vectors & Forensics Indicators Analyzed:
-ARP Spoofing: Attacker sends unsolicited or forged ARP replies (arp.opcode == 2) associating their MAC address with the default gateway IP (192.168.10.1), leading to duplicate MAC-to-IP mappings and abnormal ARP traffic volume.
+The investigation covered three major attack techniques:
 
-DNS Spoofing: Injecting forged DNS responses from an unauthorized source IP containing malicious A-records to redirect victim traffic away from legitimate domains (e.g., corp-login.acme-corp.local).
+| Attack Technique | Description | Key Indicators |
+|---|---|---|
+| ARP Spoofing | Forged ARP replies manipulate IP-to-MAC address mappings to redirect network traffic. | Duplicate IP-to-MAC mappings and suspicious ARP replies. |
+| DNS Spoofing | Forged DNS responses redirect users from legitimate domains to attacker-controlled destinations. | Unexpected DNS response sources and suspicious A-record addresses. |
+| SSL Stripping | An attacker downgrades secure HTTPS communication to unencrypted HTTP. | Unexpected HTTP traffic and exposed application data. |
 
-SSL Stripping: Intercepting secure HTTPS requests and downgrading them to unencrypted HTTP connections, allowing the attacker to harvest plaintext form data and credentials via HTTP POST streams.
+## 3. ARP Spoofing & Cache Poisoning Investigation
 
-🛠️ Tools & Technologies Used
-Wireshark: Deep packet analysis, protocol filtering, stream follow/reassembly, and MAC/IP mapping verification.
+Wireshark was used to examine ARP traffic and identify suspicious replies attempting to impersonate the legitimate network gateway.
 
-Display Filters Used:
-arp.opcode == 2 (ARP Replies)
-arp.isgratuitous (Gratuitous ARP Announcements)
-dns.flags.response == 1 && dns.qry == "..." (DNS Query Responses)
-http && ip.src == ... && ip.dst == ... (HTTP Session Streams)
+**Investigation Findings:**
 
-🔍 Key Investigation Areas
+- Identified the legitimate gateway MAC address: `02:aa:bb:cc:00:01`.
+- Identified the attacker's impersonating MAC address: `02:fe:fe:fe:55:55`.
+- Detected 2 gratuitous ARP replies.
+- Identified 14 spoofed ARP packets originating from the attacker.
+- Observed suspicious IP-to-MAC address associations consistent with ARP cache poisoning.
 
-ARP Spoofing & Cache Poisoning Detection:
+## 4. DNS Spoofing & Traffic Redirection
 
-Identified the legitimate gateway MAC address (02:aa:bb:cc:00:01) vs. the attacker's impersonating MAC address (02:fe:fe:fe:55:55).
-Isolated 2 gratuitous ARP replies and identified a total of 14 spoofed ARP packets originating from the attacker.
+DNS traffic was examined to identify unauthorised responses attempting to redirect requests for `corp-login.acme-corp.local`.
 
-DNS Spoofing & Traffic Redirection:
-Analyzed 211 total DNS responses for corp-login.acme-corp.local.
-Filtered responses originating from unauthorized resolver IPs (excluding 8.8.8.8) to uncover the attacker's forged DNS response returning destination IP 192.168.10.55.
+**Investigation Findings:**
 
-SSL Stripping & Credential Harvesting:
-Isolated HTTP POST requests transmitted over unencrypted sessions redirected to the attacker's host (192.168.10.55).
-Reconstructed the underlying TCP stream to extract victim credentials in plain text (Secret123!).
+- Analysed 211 DNS responses associated with the target domain.
+- Identified responses originating from unauthorised resolver IP addresses, excluding the legitimate resolver `8.8.8.8`.
+- Discovered a suspicious DNS response containing the A-record address `192.168.10.55`.
+- Identified the address as the suspected attacker-controlled redirection destination.
 
-🛡️ Conclusion
+## 5. SSL Stripping & Credential Exposure
 
-Detecting MITM attacks requires continuous monitoring of Layer 2 ARP broadcasts, DNS resolution paths, and encryption downgrades. Implementing Static ARP tables, Dynamic ARP Inspection (DAI), DNSSEC, and strict HTTP Strict Transport Security (HSTS) headers is essential to defend against interception and credential harvesting attacks.
+HTTP traffic was investigated to identify possible encryption downgrades and sensitive information transmitted over unencrypted connections.
+
+**Investigation Findings:**
+
+- Identified HTTP POST requests directed to the suspected attacker host `192.168.10.55`.
+- Followed and reconstructed the underlying TCP stream using Wireshark.
+- Examined the HTTP request data and identified credentials transmitted in plaintext.
+- Confirmed that the intercepted application data exposed sensitive authentication information.
+
+This demonstrated the security risk associated with SSL stripping and the absence of enforced HTTPS communication.
+
+## 6. Tools & Technologies Used
+
+**Primary Tool:**
+- Wireshark – Packet capture analysis, protocol filtering, TCP stream reconstruction and network traffic investigation.
+
+**Display Filters Used:**
+
+| Display Filter | Purpose |
+|---|---|
+| `arp.opcode == 2` | Identifies ARP reply packets. |
+| `arp.isgratuitous` | Filters gratuitous ARP announcements. |
+| `dns.flags.response == 1 && dns.qry == "..."` | Identifies DNS responses associated with a specified query. |
+| `http && ip.src == ... && ip.dst == ...` | Filters HTTP traffic between specified source and destination IP addresses. |
+
+## 7. Conclusion
+
+This investigation demonstrated how MITM attacks can compromise network communications through ARP cache poisoning, DNS spoofing and SSL stripping.
+
+By analysing PCAP data with Wireshark, I identified suspicious ARP activity, unauthorised DNS responses, traffic redirection and plaintext credential exposure.
+
+The investigation reinforced the importance of:
+
+- Dynamic ARP Inspection (DAI) to help prevent ARP spoofing.
+- DNSSEC to support DNS response authenticity and integrity.
+- HTTPS enforcement and HTTP Strict Transport Security (HSTS).
+- Continuous network monitoring and packet-level investigation.
+
+The practical exercise strengthened my understanding of network-based attack techniques, packet analysis and the identification of indicators associated with traffic interception.
